@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Uso (desde la raiz del repo): bash script/ejecutar_plata.sh
-# Requiere: bronce cargado y catalogos en dataset/catalogo/ (se convierten a UTF-8 automaticamente)
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CAT="$DIR/../dataset/catalogo"
-SQL="$DIR/plata_etl_epi_2026.sql"
-for f in "$CAT/CATENTIDADRES.csv" "$CAT/CATCLUES.csv" "$SQL"; do
+RAIZ="$DIR/.."
+CAT="$RAIZ/dataset/catalogo"
+SQL="$RAIZ/dataset/plata_etl_epi_2026.sql"
+PY="$RAIZ/dataset/preparar_catalogo.py"
+
+for f in "$CAT/CATENTIDADRES.csv" "$CAT/CATCLUES.csv" "$SQL" "$PY"; do
   [ -f "$f" ] || { echo "Falta $f"; exit 1; }
 done
-python3 "$DIR/preparar_catalogos.py" || { echo "Fallo la conversion de catalogos"; exit 1; }
+
+python3 "$PY" || { echo "Fallo la conversion de catalogos"; exit 1; }
 docker start postgres-epi >/dev/null 2>&1 || true
 docker exec postgres-epi rm -rf /tmp/catalogo
 docker exec postgres-epi mkdir -p /tmp/catalogo
