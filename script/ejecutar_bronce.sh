@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 
-git pull --ff-only origin main
+# git pull --ff-only origin main
 docker start postgres-epi >/dev/null 2>&1 || true
 docker exec postgres-epi mkdir -p /tmp/dataset
 docker cp ./dataset/. postgres-epi:/tmp/dataset/
