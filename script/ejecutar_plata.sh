@@ -7,7 +7,7 @@ CAT="$RAIZ/dataset/catalogo"
 SQL="$RAIZ/dataset/plata_etl_epi_2026.sql"
 PY="$RAIZ/dataset/preparar_catalogo.py"
 
-for f in "$CAT/CATENTIDADRES.csv" "$CAT/CATCLUES.csv" "$SQL" "$PY"; do
+for f in "$CAT/CATENTIDADES.csv" "$CAT/CATCLUES.csv" "$SQL" "$PY"; do
   [ -f "$f" ] || { echo "Falta $f"; exit 1; }
 done
 
