@@ -2,13 +2,13 @@
 -- ETL PLATA - Proyecto epi 2026   (bronce -> plata)   v4
 -- Base: epi_sql | Usuario: estudiante | Contenedor: postgres-epi
 -- Catalogos: dataset/catalogo/ -> /tmp/catalogo/ dentro del contenedor (separador '|')
---   CATENTIDADRES.csv (UTF8) y CATCLUES.csv (LATIN1)
+--   CATENTIDADES.csv (UTF8) y CATCLUES.csv (LATIN1)
 -- Ejecucion: bash script/ejecutar_plata.sh
 -- Reglas (todas dentro del INSERT ... SELECT, sin UPDATE posterior):
 --   1. BTRIM en todo texto; vacio -> n/a (texto), 0 (conteos), NULL (DATE/TIME/medidas)
 --   2. Tipos de dato correctos (INTEGER, SMALLINT, NUMERIC, DATE, TIME, VARCHAR)
 --   3. Claves con ceros a la izquierda (LPAD): entidad 2, munic 3, loc 4, lengua_indigena 4, promed 4
---   4. entidad: 00/88/99 se CONSERVAN (CATENTIDADRES: NO ESPECIFICADO, NO APLICA, SE IGNORA);
+--   4. entidad: 00/88/99 se CONSERVAN (CATENTIDADES: NO ESPECIFICADO, NO APLICA, SE IGNORA);
 --      entidad vacia -> 00
 --   5. Centinelas -> 'n/a': munic 999, loc 9999, lengua 8888/9999, causaext 8888, derhab 99/G
 --      Centinelas -> NULL: edad/peso/talla 999, tiempo_quirofano vacio o 99:99
@@ -45,7 +45,7 @@ CREATE TABLE plata.cat_entidad (
     edo      VARCHAR(2) PRIMARY KEY,
     descrip  TEXT NOT NULL
 );
-\copy plata.cat_entidad (edo, descrip) FROM '/tmp/catalogo/CATENTIDADRES.csv' WITH (FORMAT csv, HEADER true, DELIMITER '|', ENCODING 'UTF8')
+\copy plata.cat_entidad (edo, descrip) FROM '/tmp/catalogo/CATENTIDADES.csv' WITH (FORMAT csv, HEADER true, DELIMITER '|', ENCODING 'UTF8')
 
 -- Catalogo CLUES (separador '|', LATIN1, 23 columnas)
 DROP TABLE IF EXISTS plata.cat_clues;

@@ -5,7 +5,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CAT="$DIR/../dataset/catalogo"
 SQL="$DIR/plata_etl_epi_2026.sql"
-for f in "$CAT/CATENTIDADRES.csv" "$CAT/CATCLUES.csv" "$SQL"; do
+for f in "$CAT/CATENTIDADES.csv" "$CAT/CATCLUES.csv" "$SQL"; do
   [ -f "$f" ] || { echo "Falta $f"; exit 1; }
 done
 python3 "$DIR/preparar_catalogos.py" || { echo "Fallo la conversion de catalogos"; exit 1; }

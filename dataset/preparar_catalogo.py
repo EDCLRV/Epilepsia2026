@@ -1,7 +1,7 @@
 from pathlib import Path
 
 CARPETA = Path(__file__).resolve().parent.parent / 'dataset' / 'catalogo'
-CATALOGOS = ['CATENTIDADRES.csv', 'CATCLUES.csv']
+CATALOGOS = ['CATENTIDADES.csv', 'CATCLUES.csv']
 
 for nombre in CATALOGOS:
     ruta = CARPETA / nombre
