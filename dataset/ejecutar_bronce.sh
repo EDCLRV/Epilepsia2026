@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ejecutar desde /workspaces/Epilepsia_2026
+# Ejecutar desde /workspaces/Epilepsia2026
 set -e
 git pull --ff-only origin main
 docker start postgres-epi >/dev/null 2>&1 || true
