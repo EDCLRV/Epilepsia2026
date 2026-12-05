@@ -145,36 +145,16 @@ CREATE TABLE gold.fact_hospitalizacion_epi (
 );
 
 -- ---------- Carga de dimensiones ----------
-cd /workspaces/Epilepsia2026
 cp dataset/oro_epi_2026.sql dataset/oro_epi_2026.sql.bak
-
-python3 - <<'EOF'
+python3 - <<'PYEOF'
+import re
 p = 'dataset/oro_epi_2026.sql'
-s = open(p, encoding='utf-8').read()
+s = open(p, encoding='utf-8').read().replace('\r\n', '\n')
 
-NEW_DIM = """INSERT INTO gold.dim_diagnostico_epi (codigo_cie10, descripcion, subtipo_epi)
+NEW_DIM = """ALTER TABLE gold.dim_diagnostico_epi ALTER COLUMN descripcion TYPE TEXT;
+INSERT INTO gold.dim_diagnostico_epi (codigo_cie10, descripcion, subtipo_epi)
 SELECT x.codigo,
-       CASE x.codigo
-         WHEN 'G400' THEN 'Epilepsia idiopatica focal, ataques de inicio localizado'
-         WHEN 'G401' THEN 'Epilepsia sintomatica focal, ataques parciales simples'
-         WHEN 'G402' THEN 'Epilepsia sintomatica focal, ataques parciales complejos'
-         WHEN 'G403' THEN 'Epilepsia y sindromes epilepticos generalizados idiopaticos'
-         WHEN 'G404' THEN 'Otras epilepsias y sindromes epilepticos generalizados'
-         WHEN 'G405' THEN 'Sindromes epilepticos especiales'
-         WHEN 'G406' THEN 'Ataques de gran mal, no especificados'
-         WHEN 'G407' THEN 'Pequeno mal, no especificado'
-         WHEN 'G408' THEN 'Otras epilepsias y sindromes epilepticos'
-         WHEN 'G409' THEN 'Epilepsia, tipo no especificado'
-         ELSE CASE LEFT(x.codigo,3)
-           WHEN 'G41' THEN 'Estado epileptico'
-           WHEN 'G43' THEN 'Migrana'
-           WHEN 'G44' THEN 'Otros sindromes de cefalea'
-           WHEN 'G45' THEN 'Accidentes isquemicos cerebrales transitorios y sindromes afines'
-           WHEN 'G46' THEN 'Sindromes vasculares encefalicos en enfermedades cerebrovasculares'
-           WHEN 'G47' THEN 'Trastornos del sueno'
-           ELSE 'Sin descripcion (categoria fuera de G40-G47)'
-         END
-       END,
+       COALESCE(c.nombre, 'Sin descripcion en CAT_CIE_10_2021'),
        CASE
          WHEN x.codigo IN ('G400','G401','G402')        THEN 'Epilepsia focal'
          WHEN x.codigo IN ('G403','G404','G406','G407') THEN 'Epilepsia generalizada'
@@ -182,42 +162,36 @@ SELECT x.codigo,
          WHEN x.codigo = 'G408'                         THEN 'Otras epilepsias'
          WHEN x.codigo = 'G409'                         THEN 'Epilepsia no especificada'
          WHEN LEFT(x.codigo,3) = 'G41'                  THEN 'Estado epileptico'
-         WHEN LEFT(x.codigo,3) = 'G43'                  THEN 'Migrana'
-         WHEN LEFT(x.codigo,3) = 'G44'                  THEN 'Cefalea'
-         WHEN LEFT(x.codigo,3) = 'G45'                  THEN 'Isquemia cerebral transitoria'
-         WHEN LEFT(x.codigo,3) = 'G46'                  THEN 'Sindromes vasculares cerebrales'
-         WHEN LEFT(x.codigo,3) = 'G47'                  THEN 'Trastornos del sueno'
-         ELSE 'Otro G4'
+         ELSE 'Otro'
        END
 FROM (SELECT DISTINCT afecprin AS codigo FROM plata.egresos_epi_2026) x
+LEFT JOIN plata.cat_cie10 c ON c.clave = x.codigo
 ORDER BY x.codigo;"""
 
 a = s.index("INSERT INTO gold.dim_diagnostico_epi")
 b = s.index("ORDER BY x.codigo;", a) + len("ORDER BY x.codigo;")
 s = s[:a] + NEW_DIM + s[b:]
 
-old1 = "CASE WHEN e.afecprin ~ '^I6[0-2]' THEN 'HEMORRAGICO' ELSE 'ISQUEMICO' END AS subtipo_epi,"
-new1 = ("CASE WHEN e.afecprin ~ '^G40[0-2]' THEN 'FOCAL' "
-        "WHEN e.afecprin ~ '^G40[3467]' THEN 'GENERALIZADA' "
-        "WHEN e.afecprin ~ '^G405' THEN 'SINDROMES ESPECIALES' "
-        "WHEN e.afecprin ~ '^G408' THEN 'OTRAS EPILEPSIAS' "
-        "WHEN e.afecprin ~ '^G409' THEN 'NO ESPECIFICADA' "
-        "ELSE 'OTRO G4' END AS subtipo_epi,")
-old2 = "WHERE e.afecprin ~ '^I6[0-3]' AND e.motegre <> 5"
-new2 = "WHERE e.afecprin ~ '^G4' AND e.motegre <> 5"
-for o, n in ((old1, new1), (old2, new2)):
-    assert s.count(o) == 1, o
-    s = s.replace(o, n)
+SUBTIPO_VISTA = ("CASE WHEN e.afecprin IN ('G400','G401','G402') THEN 'FOCAL' "
+                 "WHEN e.afecprin IN ('G403','G404','G406','G407') THEN 'GENERALIZADA' "
+                 "WHEN e.afecprin = 'G405' THEN 'SINDROMES ESPECIALES' "
+                 "WHEN e.afecprin = 'G408' THEN 'OTRAS EPILEPSIAS' "
+                 "WHEN e.afecprin = 'G409' THEN 'NO ESPECIFICADA' "
+                 "ELSE 'ESTADO EPILEPTICO' END AS subtipo_epi,")
+s, n1 = re.subn(r"CASE WHEN e\.afecprin .*? AS subtipo_epi,", lambda m: SUBTIPO_VISTA, s, count=1)
+s, n2 = re.subn(r"WHERE e\.afecprin ~ '[^']*' AND e\.motegre <> 5", lambda m: "WHERE e.afecprin ~ '^G4[01][0-9]' AND e.motegre <> 5", s, count=1)
+assert n1 == 1 and n2 == 1, (n1, n2)
 
 c1 = s.index("--  D2.")
 c2 = s.index("--  D3.")
-s = s[:c1] + ("--  D2. subtipo_epi (CIE-10 G4xx): G400-G402 Focal | G403,G404,G406,G407 Generalizada\n"
-              "--      | G405 Sindromes especiales | G408 Otras | G409 No especificada\n"
-              "--      | G41 Estado epileptico | G43 Migrana | G44 Cefalea | G45 AIT | G46 Sind. vasculares | G47 Sueno\n") + s[c2:]
-s = s.replace("sin contar I60-I69", "sin contar G40-G47")
+s = s[:c1] + ("--  D2. Alcance (plata): afecprin G400-G409, G410, G411, G412, G418, G419. Descripcion: plata.cat_cie10.\n"
+              "--      subtipo_epi: G400-G402 Focal | G403,G404,G406,G407 Generalizada | G405 Sindromes especiales\n"
+              "--      | G408 Otras | G409 No especificada | G410-G419 Estado epileptico.\n") + s[c2:]
+s = re.sub(r"sin contar (I60-I69|G40-G47)", "sin contar G40-G41", s)
 open(p, 'w', encoding='utf-8', newline='\n').write(s)
-EOF
-
+print('oro_epi_2026.sql actualizado')
+PYEOF
+grep -n "I6" dataset/oro_epi_2026.sql | cut -c1-150
 
 INSERT INTO gold.dim_tiempo (sk_tiempo, fecha, anio, mes, dia_semana, es_fin_semana)
 SELECT TO_CHAR(d,'YYYYMMDD')::int,
