@@ -8,21 +8,31 @@
 --
 -- Decisiones de negocio (revisar):
 --  D1. Diagnostico del hecho = AFECPRIN (afeccion principal).
---  D2. subtipo_epi: I60-I62 Hemorragico | I63 Isquemico | I64 No especificado
---      | I65-I69 y cualquier otro codigo -> 'Otro cerebrovascular' (no estaba en el modelo).
---  D3. Hipertension = alguna afeccion secundaria I10-I13 o I15; diabetes = E10-E14.
---  D4. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar I60-I69.
---  D5. edad en anios cumplidos segun CVEEDAD (5 anios; 4 meses/12; 3 dias y 2 horas = 0;
+síndrome de Landau–Kleffner (F80.3)
+--  D2. subtipo_epi: G40-G409
+G400Epilepsia y síndromes epilépticos idiopáticos relacionados con localizaciones (focales) (parciales) y con ataques de inicio localizado
+G40.1Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales simples
+G40.2Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales complejos
+G40.3Epilepsia y síndromes epilépticos idiopáticos generalizados
+G40.4Otras epilepsias y síndromes epilépticos generalizados
+G40.5Síndromes epilépticos especiales
+G40.6Ataques de gran mal, no especificados (con o sin pequeño mal)
+G40.7Pequeño mal, no especificado (sin ataque de gran mal)
+G40.8Otras epilepsias
+G40.9Epilepsia, tipo no especificado
+
+--  D3. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar I60-I69.
+--  D4. edad en anios cumplidos segun CVEEDAD (5 anios; 4 meses/12; 3 dias y 2 horas = 0;
 --      9 no especificado = NULL). edad 999 ya viene NULL desde plata.
---  D6. sexo: 1 HOMBRE, 2 MUJER, 3 INTERSEXUAL, 0 NO ESPECIFICADO, 9 SE IGNORA (CATSEXO).
---  D7. es_defuncion = MOTEGRE 5 (Defuncion). es_estancia_prolongada = dias_estancia > 7.
---  D8. dia_semana = ISODOW (1 lunes ... 7 domingo); fin de semana = sabado y domingo.
---  D9. Unidad medica (CATCLUES): institucion, entidad, municipio, nombre_unidad,
+--  D5. sexo: 1 HOMBRE, 2 MUJER, 3 INTERSEXUAL, 0 NO ESPECIFICADO, 9 SE IGNORA (CATSEXO).
+--  D6. es_defuncion = MOTEGRE 5 (Defuncion). es_estancia_prolongada = dias_estancia > 7.
+--  D7. dia_semana = ISODOW (1 lunes ... 7 domingo); fin de semana = sabado y domingo.
+--  D8. Unidad medica (CATCLUES): institucion, entidad, municipio, nombre_unidad,
 --      nivel_atencion y tipo_establecimiento salen del catalogo. Si el catalogo repite un
 --      CLUES se conserva el registro 'EN OPERACION'. Si un CLUES no esta en el catalogo,
 --      institucion y entidad se infieren del propio CLUES (3 letras y prefijo de 2 letras)
 --      y el resto queda 'n/a'.
---  D10 con los grupos de edad de 10 años y la derechohabiencia según el catálogo.
+--  D9 con los grupos de edad de 10 años y la derechohabiencia según el catálogo.
 -- =====================================================================
 
 DO $$
