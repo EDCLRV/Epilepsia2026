@@ -91,6 +91,14 @@ CREATE TABLE plata.cat_cie10 (
 \copy plata.cat_cie10 FROM '/tmp/catalogo/CAT_CIE10_LIMPIO.csv' WITH (FORMAT csv, HEADER true, DELIMITER '|', QUOTE E'\x01', ENCODING 'UTF8')
 
 -- Alcance del estudio: afeccion principal G400-G409 y G410,G411,G412,G418,G419
+-- Catalogo de procedimientos CIE-9-MC (CVE_PROC = promed; lo genera script/preparar_cie9.py)
+DROP TABLE IF EXISTS plata.cat_cie9;
+CREATE TABLE plata.cat_cie9 (
+    cve_proc VARCHAR(6) PRIMARY KEY,
+    descrip  TEXT NOT NULL
+);
+\copy plata.cat_cie9 FROM '/tmp/catalogo/CAT_CIE9_LIMPIO.csv' WITH (FORMAT csv, HEADER true, DELIMITER '|', QUOTE E'\x01', ENCODING 'UTF8')
+
 DROP TABLE IF EXISTS plata.cie10_alcance_epi;
 CREATE TABLE plata.cie10_alcance_epi (clave TEXT PRIMARY KEY);
 INSERT INTO plata.cie10_alcance_epi VALUES ('G400'),('G401'),('G402'),('G403'),('G404'),('G405'),('G406'),('G407'),('G408'),('G409'),('G410'),('G411'),('G412'),('G418'),('G419');
@@ -335,6 +343,8 @@ INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG diag_ini
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'afec', 'DIAG afec fuera de formato CIE-10', COUNT(*) FROM plata.afec_epi_2026 WHERE afec !~ '^[A-Z][0-9]{2}[0-9X]$';
 
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG afecprin sin registro en cat_cie10', COUNT(*) FROM plata.egresos_epi_2026 e WHERE NOT EXISTS (SELECT 1 FROM plata.cat_cie10 c WHERE c.clave = e.afecprin);
+
+INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'proced', 'DIAG promed sin registro en cat_cie9', COUNT(*) FROM plata.proced_epi_2026 p WHERE NOT EXISTS (SELECT 1 FROM plata.cat_cie9 c WHERE c.cve_proc = p.promed);
 
 COMMIT;
 

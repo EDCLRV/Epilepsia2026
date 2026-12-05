@@ -1,3 +1,4 @@
 *.bak
 __pycache__/
 dataset/catalogo/CAT_CIE10_LIMPIO.csv
+dataset/catalogo/CAT_CIE9_LIMPIO.csv
