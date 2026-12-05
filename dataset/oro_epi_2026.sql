@@ -9,17 +9,22 @@
 -- Decisiones de negocio (revisar):
 --  D1. Diagnostico del hecho = AFECPRIN (afeccion principal).
 síndrome de Landau–Kleffner (F80.3)
---  D2. subtipo_epi: G40-G409
+--  D2. subtipo_epi: Definidas en el catalogo CAT_CIE_10_2021.CSV
 G400Epilepsia y síndromes epilépticos idiopáticos relacionados con localizaciones (focales) (parciales) y con ataques de inicio localizado
-G40.1Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales simples
-G40.2Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales complejos
-G40.3Epilepsia y síndromes epilépticos idiopáticos generalizados
-G40.4Otras epilepsias y síndromes epilépticos generalizados
-G40.5Síndromes epilépticos especiales
-G40.6Ataques de gran mal, no especificados (con o sin pequeño mal)
-G40.7Pequeño mal, no especificado (sin ataque de gran mal)
-G40.8Otras epilepsias
-G40.9Epilepsia, tipo no especificado
+G401 Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales simples
+G402Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales complejos
+G403Epilepsia y síndromes epilépticos idiopáticos generalizados
+G404 Otras epilepsias y síndromes epilépticos generalizados
+G405 Síndromes epilépticos especiales
+G406 Ataques de gran mal, no especificados (con o sin pequeño mal)
+G407 Pequeño mal, no especificado (sin ataque de gran mal)
+G408 Otras epilepsias
+G409 Epilepsia, tipo no especificado
+G410
+G411
+G412
+G418
+G419
 
 --  D3. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar I60-I69.
 --  D4. edad en anios cumplidos segun CVEEDAD (5 anios; 4 meses/12; 3 dias y 2 horas = 0;
