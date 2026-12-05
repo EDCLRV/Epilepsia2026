@@ -10,21 +10,26 @@
 --  D1. Diagnostico del hecho = AFECPRIN (afeccion principal).
 síndrome de Landau–Kleffner (F80.3)
 --  D2. subtipo_epi: Definidas en el catalogo CAT_CIE_10_2021.CSV
-G400Epilepsia y síndromes epilépticos idiopáticos relacionados con localizaciones (focales) (parciales) y con ataques de inicio localizado
-G401 Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales simples
-G402Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones (focales) (parciales) y con ataques parciales complejos
-G403Epilepsia y síndromes epilépticos idiopáticos generalizados
-G404 Otras epilepsias y síndromes epilépticos generalizados
-G405 Síndromes epilépticos especiales
-G406 Ataques de gran mal, no especificados (con o sin pequeño mal)
-G407 Pequeño mal, no especificado (sin ataque de gran mal)
-G408 Otras epilepsias
-G409 Epilepsia, tipo no especificado
-G410
-G411
-G412
-G418
-G419
+| Clave | Nombre en el catálogo                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| G40   | EPILEPSIA                                                                                                                            |
+| G400  | Epilepsia y síndromes epilépticos idiopáticos relacionados con localizaciones focales (parciales) y con ataques de inicio localizado |
+| G401  | Epilepsia y síndromes epilépticos sintomáticos relacionados con localizaciones focales (parciales) y con ataques parciales simples   |
+| G402  | Lo mismo, con ataques parciales complejos                                                                                            |
+| G403  | Epilepsia y síndromes epilépticos idiopáticos generalizados                                                                          |
+| G404  | Otras epilepsias y síndromes epilépticos generalizados                                                                               |
+| G405  | Síndromes epilépticos especiales                                                                                                     |
+| G406  | Ataques de gran mal no especificados, con o sin pequeño mal                                                                          |
+| G407  | Pequeño mal no especificado, sin ataque de gran mal                                                                                  |
+| G408  | Otras epilepsias                                                                                                                     |
+| G409  | Epilepsia tipo no especificado                                                                                                       |
+| G41   | Estado de mal epiléptico                                                                                                             |
+| G410  | Estado de gran mal epiléptico                                                                                                        |
+| G411  | Estado de pequeño mal epiléptico                                                                                                     |
+| G412  | Estado de mal epiléptico parcial complejo                                                                                            |
+| G418  | Otros estados epilépticos                                                                                                            |
+| G419  | Estado de mal epiléptico de tipo no especificado                                                                                     |
+
 
 --  D3. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar I60-I69.
 --  D4. edad en anios cumplidos segun CVEEDAD (5 anios; 4 meses/12; 3 dias y 2 horas = 0;
