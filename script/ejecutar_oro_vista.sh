@@ -21,4 +21,4 @@ docker exec -i postgres-epi psql -U estudiante -d epi_sql -v ON_ERROR_STOP=1 -f 
 docker exec -i postgres-epi psql -U estudiante -d epi_sql -v ON_ERROR_STOP=1 -c \
   "SELECT (SELECT COUNT(*) FROM gold.vista_sobrevivientes_epi) AS filas_vista,
           (SELECT COUNT(*) FROM plata.egresos_epi_2026
-            WHERE afecprin ~ '^I6[0-3]' AND motegre <> 5) AS esperadas;"
+            WHERE afecprin IN (SELECT clave FROM plata.cie10_alcance_epi) AND motegre <> 5) AS esperadas;"

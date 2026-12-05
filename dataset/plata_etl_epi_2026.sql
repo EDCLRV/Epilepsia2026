@@ -15,12 +15,15 @@
 --   6. Codigos en MAYUSCULAS
 --   7. Catalogos de referencia en plata: cat_entidad (35 filas) y cat_clues (CATCLUES completo,
 --      sin deduplicar; la deduplicacion se hace al construir gold).
+--   8. Alcance: solo afecprin G400-G409, G410, G411, G412, G418, G419 (plata.cie10_alcance_epi);
+--      afec y proced se filtran por los id que quedan en egresos. Descripciones: plata.cat_cie10.
 -- Pendiente (solo diagnostico): duplicados afec, ids huerfanos, fechas, CIE-10,
 --   centinelas 8/88/-1 en columnas categoricas.
 -- NOTA: la regla 5 para munic/loc/derhab esta pendiente de revision con los catalogos
 --   (derhab G = GRATUIDAD es valor valido segun CATDEREC).
 -- =====================================================================
 
+DROP SCHEMA IF EXISTS gold CASCADE;
 CREATE SCHEMA IF NOT EXISTS plata;
 
 CREATE OR REPLACE FUNCTION plata.f_fecha(t TEXT) RETURNS DATE LANGUAGE sql IMMUTABLE AS $$
@@ -79,6 +82,26 @@ CREATE TABLE plata.cat_clues (
 
 CREATE INDEX ix_cat_clues_clues ON plata.cat_clues (clues);
 
+-- Catalogo CIE-10 (solo CLAVE y NOMBRE; lo genera script/preparar_cie10.py)
+DROP TABLE IF EXISTS plata.cat_cie10;
+CREATE TABLE plata.cat_cie10 (
+    clave   TEXT PRIMARY KEY,
+    nombre  TEXT NOT NULL
+);
+\copy plata.cat_cie10 FROM '/tmp/catalogo/CAT_CIE10_LIMPIO.csv' WITH (FORMAT csv, HEADER true, DELIMITER '|', QUOTE E'\x01', ENCODING 'UTF8')
+
+-- Alcance del estudio: afeccion principal G400-G409 y G410,G411,G412,G418,G419
+DROP TABLE IF EXISTS plata.cie10_alcance_epi;
+CREATE TABLE plata.cie10_alcance_epi (clave TEXT PRIMARY KEY);
+INSERT INTO plata.cie10_alcance_epi VALUES ('G400'),('G401'),('G402'),('G403'),('G404'),('G405'),('G406'),('G407'),('G408'),('G409'),('G410'),('G411'),('G412'),('G418'),('G419');
+
+DO $$
+BEGIN
+  IF (SELECT COUNT(*) FROM plata.cie10_alcance_epi a JOIN plata.cat_cie10 c ON c.clave = a.clave) <> 15 THEN
+    RAISE EXCEPTION 'cat_cie10 no contiene los 15 codigos del alcance; revisa dataset/catalogo/CAT_CIE_10_2026.csv';
+  END IF;
+END $$;
+
 BEGIN;
 
 DO $$
@@ -95,6 +118,12 @@ BEGIN
     RAISE EXCEPTION 'cat_clues esta vacia; revisa dataset/catalogo/CATCLUES.csv';
   END IF;
 END $$;
+
+DROP TABLE IF EXISTS plata.ids_alcance_epi;
+CREATE TABLE plata.ids_alcance_epi AS
+SELECT DISTINCT BTRIM(id)::integer AS id
+FROM bronce.egresos_epi_2026
+WHERE UPPER(BTRIM(afecprin)) IN (SELECT clave FROM plata.cie10_alcance_epi);
 
 DROP TABLE IF EXISTS plata.afec_epi_2026;
 CREATE TABLE plata.afec_epi_2026 (
@@ -176,7 +205,8 @@ CREATE TABLE plata.egresos_epi_2026 (
 
 INSERT INTO plata.afec_epi_2026
 SELECT BTRIM(id)::integer, UPPER(BTRIM(afec)), BTRIM(numafec)::smallint, archivo_base, fecha_carga
-FROM bronce.afec_epi_2026;
+FROM bronce.afec_epi_2026
+WHERE BTRIM(id)::integer IN (SELECT id FROM plata.ids_alcance_epi);
 
 INSERT INTO plata.proced_epi_2026
 SELECT BTRIM(id)::integer,
@@ -187,7 +217,8 @@ SELECT BTRIM(id)::integer,
        COALESCE(NULLIF(BTRIM(quirof),'')::smallint,0),
        plata.f_hora(tiempo_quirofano),
        archivo_base, fecha_carga
-FROM bronce.proced_epi_2026;
+FROM bronce.proced_epi_2026
+WHERE BTRIM(id)::integer IN (SELECT id FROM plata.ids_alcance_epi);
 
 INSERT INTO plata.egresos_epi_2026
 SELECT
@@ -252,17 +283,21 @@ FROM (
          UPPER(NULLIF(BTRIM(derhab),'')) AS derhab_p,
          UPPER(NULLIF(BTRIM(causaext),'')) AS causaext_p
   FROM bronce.egresos_epi_2026 b
+  WHERE UPPER(BTRIM(b.afecprin)) IN (SELECT clave FROM plata.cie10_alcance_epi)
 ) b;
 
 DO $$
 BEGIN
-  IF (SELECT COUNT(*) FROM bronce.afec_epi_2026)    <> (SELECT COUNT(*) FROM plata.afec_epi_2026)
-  OR (SELECT COUNT(*) FROM bronce.proced_epi_2026)  <> (SELECT COUNT(*) FROM plata.proced_epi_2026)
-  OR (SELECT COUNT(*) FROM bronce.egresos_epi_2026) <> (SELECT COUNT(*) FROM plata.egresos_epi_2026) THEN
-    RAISE EXCEPTION 'Los conteos de bronce y plata no coinciden';
+  IF (SELECT COUNT(*) FROM bronce.afec_epi_2026 WHERE BTRIM(id)::integer IN (SELECT id FROM plata.ids_alcance_epi)) <> (SELECT COUNT(*) FROM plata.afec_epi_2026)
+  OR (SELECT COUNT(*) FROM bronce.proced_epi_2026 WHERE BTRIM(id)::integer IN (SELECT id FROM plata.ids_alcance_epi)) <> (SELECT COUNT(*) FROM plata.proced_epi_2026)
+  OR (SELECT COUNT(*) FROM bronce.egresos_epi_2026 WHERE UPPER(BTRIM(afecprin)) IN (SELECT clave FROM plata.cie10_alcance_epi)) <> (SELECT COUNT(*) FROM plata.egresos_epi_2026) THEN
+    RAISE EXCEPTION 'Los conteos de bronce (dentro del alcance CIE-10) y plata no coinciden';
   END IF;
 END $$;
 
+INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'EXCLUIDOS: afecprin fuera del alcance G400-G409/G410-G412/G418/G419', COUNT(*) FROM bronce.egresos_epi_2026 WHERE NOT COALESCE(UPPER(BTRIM(afecprin)) IN (SELECT clave FROM plata.cie10_alcance_epi), FALSE);
+INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'afec', 'EXCLUIDOS: ids fuera del alcance', COUNT(*) FROM bronce.afec_epi_2026 WHERE BTRIM(id)::integer NOT IN (SELECT id FROM plata.ids_alcance_epi);
+INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'proced', 'EXCLUIDOS: ids fuera del alcance', COUNT(*) FROM bronce.proced_epi_2026 WHERE BTRIM(id)::integer NOT IN (SELECT id FROM plata.ids_alcance_epi);
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'afec', 'filas cargadas (bronce)', COUNT(*) FROM bronce.afec_epi_2026 WHERE TRUE;
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'afec', 'afec en minuscula -> mayuscula', COUNT(*) FROM bronce.afec_epi_2026 WHERE afec <> UPPER(afec);
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'proced', 'filas cargadas (bronce)', COUNT(*) FROM bronce.proced_epi_2026 WHERE TRUE;
@@ -298,6 +333,8 @@ INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG cluesref
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG clues con formato invalido', COUNT(*) FROM plata.egresos_epi_2026 WHERE clues !~ '^[A-Z]{5}[0-9]{6}$';
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG diag_ini/afecprin fuera de formato CIE-10', COUNT(*) FROM plata.egresos_epi_2026 WHERE diag_ini !~ '^[A-Z][0-9]{2}[0-9X]$' OR afecprin !~ '^[A-Z][0-9]{2}[0-9X]$';
 INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'afec', 'DIAG afec fuera de formato CIE-10', COUNT(*) FROM plata.afec_epi_2026 WHERE afec !~ '^[A-Z][0-9]{2}[0-9X]$';
+
+INSERT INTO plata.log_etl (tabla, regla, filas) SELECT 'egresos', 'DIAG afecprin sin registro en cat_cie10', COUNT(*) FROM plata.egresos_epi_2026 e WHERE NOT EXISTS (SELECT 1 FROM plata.cat_cie10 c WHERE c.clave = e.afecprin);
 
 COMMIT;
 

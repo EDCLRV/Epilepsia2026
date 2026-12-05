@@ -8,10 +8,11 @@
 --
 -- Decisiones de negocio (revisar):
 --  D1. Diagnostico del hecho = AFECPRIN (afeccion principal).
---  D2. subtipo_epi: I60-I62 Hemorragico | I63 Isquemico | I64 No especificado
---      | I65-I69 y cualquier otro codigo -> 'Otro cerebrovascular' (no estaba en el modelo).
+--  D2. subtipo_epi: Focal G400-G402 | Generalizada G403,G404,G406,G407 | Sindrome especial G405
+--      | Otra/no especificada G408,G409 | Estado epileptico G410-G412,G418,G419.
+--      Alcance: solo los 15 codigos de plata.cie10_alcance_epi; descripciones de plata.cat_cie10.
 --  D3. Hipertension = alguna afeccion secundaria I10-I13 o I15; diabetes = E10-E14.
---  D4. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar I60-I69.
+--  D4. total_comorbilidades = afecciones secundarias DISTINTAS, sin contar G40/G41.
 --  D5. edad en anios cumplidos segun CVEEDAD (5 anios; 4 meses/12; 3 dias y 2 horas = 0;
 --      9 no especificado = NULL). edad 999 ya viene NULL desde plata.
 --  D6. sexo: 1 HOMBRE, 2 MUJER, 3 INTERSEXUAL, 0 NO ESPECIFICADO, 9 SE IGNORA (CATSEXO).
@@ -31,7 +32,9 @@ BEGIN
   OR to_regclass('plata.afec_epi_2026') IS NULL
   OR to_regclass('plata.proced_epi_2026') IS NULL
   OR to_regclass('plata.cat_entidad') IS NULL
-  OR to_regclass('plata.cat_clues') IS NULL THEN
+  OR to_regclass('plata.cat_clues') IS NULL
+  OR to_regclass('plata.cat_cie10') IS NULL
+  OR to_regclass('plata.cie10_alcance_epi') IS NULL THEN
     RAISE EXCEPTION 'Faltan tablas de plata o plata.cat_clues; ejecuta primero ejecutar_plata.sh y la carga de CATCLUES';
   END IF;
 END $$;
@@ -127,26 +130,18 @@ CREATE TABLE gold.fact_hospitalizacion_epi (
 -- ---------- Carga de dimensiones ----------
 INSERT INTO gold.dim_diagnostico_epi (codigo_cie10, descripcion, subtipo_epi)
 SELECT x.codigo,
-       CASE LEFT(x.codigo,3)
-         WHEN 'I60' THEN 'Hemorragia subaracnoidea'
-         WHEN 'I61' THEN 'Hemorragia intraencefalica'
-         WHEN 'I62' THEN 'Otras hemorragias intracraneales no traumaticas'
-         WHEN 'I63' THEN 'Infarto cerebral'
-         WHEN 'I64' THEN 'epi agudo, no especificado como hemorragico o isquemico'
-         WHEN 'I65' THEN 'Oclusion y estenosis de arterias precerebrales, sin infarto cerebral'
-         WHEN 'I66' THEN 'Oclusion y estenosis de arterias cerebrales, sin infarto cerebral'
-         WHEN 'I67' THEN 'Otras enfermedades cerebrovasculares'
-         WHEN 'I68' THEN 'Trastornos cerebrovasculares en enfermedades clasificadas en otra parte'
-         WHEN 'I69' THEN 'Secuelas de enfermedad cerebrovascular'
-         ELSE 'Sin descripcion (categoria fuera de I60-I69)'
-       END,
+       c.nombre,
        CASE
-         WHEN LEFT(x.codigo,3) IN ('I60','I61','I62') THEN 'Hemorragico'
-         WHEN LEFT(x.codigo,3) = 'I63'                THEN 'Isquemico'
-         WHEN LEFT(x.codigo,3) = 'I64'                THEN 'No especificado'
-         ELSE 'Otro cerebrovascular'
+         WHEN x.codigo IN ('G400','G401','G402') THEN 'Focal'
+         WHEN x.codigo IN ('G403','G404','G406','G407') THEN 'Generalizada'
+         WHEN x.codigo = 'G405' THEN 'Sindrome epileptico especial'
+         WHEN x.codigo IN ('G408','G409') THEN 'Otra o no especificada'
+         WHEN x.codigo IN ('G410','G411','G412','G418','G419') THEN 'Estado epileptico'
+         ELSE 'Fuera de alcance'
        END
 FROM (SELECT DISTINCT afecprin AS codigo FROM plata.egresos_epi_2026) x
+JOIN plata.cat_cie10 c ON c.clave = x.codigo
+WHERE x.codigo IN (SELECT clave FROM plata.cie10_alcance_epi)
 ORDER BY x.codigo;
 
 INSERT INTO gold.dim_tiempo (sk_tiempo, fecha, anio, mes, dia_semana, es_fin_semana)
@@ -238,7 +233,7 @@ LEFT JOIN (
     SELECT id,
            MAX(CASE WHEN LEFT(afec,3) IN ('I10','I11','I12','I13','I15') THEN 1 ELSE 0 END) AS ht,
            MAX(CASE WHEN LEFT(afec,3) IN ('E10','E11','E12','E13','E14') THEN 1 ELSE 0 END) AS dm,
-           COUNT(DISTINCT CASE WHEN LEFT(afec,2) = 'I6' THEN NULL ELSE afec END) AS comorb
+           COUNT(DISTINCT CASE WHEN LEFT(afec,3) IN ('G40','G41') THEN NULL ELSE afec END) AS comorb
     FROM plata.afec_epi_2026
     GROUP BY id
 ) c ON c.id = e.id
@@ -272,12 +267,19 @@ CREATE INDEX ix_fact_paciente ON gold.fact_hospitalizacion_epi (sk_paciente);
 CREATE VIEW gold.vista_sobrevivientes_epi AS
 WITH base AS (
   SELECT e.id, e.clues,
-         CASE WHEN e.afecprin ~ '^I6[0-2]' THEN 'HEMORRAGICO' ELSE 'ISQUEMICO' END AS subtipo_epi,
+         CASE
+         WHEN e.afecprin IN ('G400','G401','G402') THEN 'Focal'
+         WHEN e.afecprin IN ('G403','G404','G406','G407') THEN 'Generalizada'
+         WHEN e.afecprin = 'G405' THEN 'Sindrome epileptico especial'
+         WHEN e.afecprin IN ('G408','G409') THEN 'Otra o no especificada'
+         WHEN e.afecprin IN ('G410','G411','G412','G418','G419') THEN 'Estado epileptico'
+         ELSE 'Fuera de alcance'
+       END AS subtipo_epi,
          CASE e.cveedad WHEN 5 THEN e.edad WHEN 4 THEN e.edad / 12 ELSE 0 END AS edad,
          e.sexo, e.dias_esta, e.derhab, e.indigena, e.habla_lengua,
          e.estado_conyugal_key, e.tipserv, e.servicioingre, e.entidad, e.vez, e.infec
   FROM plata.egresos_epi_2026 e
-  WHERE e.afecprin ~ '^I6[0-3]' AND e.motegre <> 5
+  WHERE e.afecprin IN (SELECT clave FROM plata.cie10_alcance_epi) AND e.motegre <> 5
 ),
 uni AS (
   SELECT DISTINCT ON (clues)
